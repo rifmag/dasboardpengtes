@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard Rekap Tes & Seleksi</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #060d1a;
+      --bg2:       #0c1526;
+      --surface:   rgba(255,255,255,0.04);
+      --surface2:  rgba(255,255,255,0.07);
+      --border:    rgba(255,255,255,0.07);
+      --blue:      #38bdf8;
+      --blue-dim:  rgba(56,189,248,0.12);
+      --amber:     #fbbf24;
+      --green:     #34d399;
+      --purple:    #a78bfa;
+      --red:       #f87171;
+      --slate:     #475569;
+      --muted:     #64748b;
+      --softer:    #94a3b8;
+      --text:      #e2e8f0;
+      --text-dim:  #cbd5e1;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      min-height: 100vh;
+      padding: 0;
+    }
+
+    /* ── TOPBAR ── */
+    .topbar {
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 28px;
+      display: flex; align-items: center; gap: 14px;
+      position: sticky; top: 0; z-index: 100;
+      backdrop-filter: blur(12px);
+    }
+    .topbar-logo {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, #38bdf8, #6366f1);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; flex-shrink: 0;
+    }
+    .topbar-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 16px; letter-spacing: -0.3px; }
+    .topbar-sub   { color: var(--muted); font-size: 11px; margin-top: 1px; }
+    .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .status-pill {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--surface2); border: 1px solid var(--border);
+      padding: 5px 12px; border-radius: 20px; font-size: 11px; color: var(--softer);
+    }
+    .status-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--muted);
+      transition: background 0.3s;
+    }
+    .status-dot.ok     { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .status-dot.error  { background: var(--red); }
+    .status-dot.loading { background: var(--amber); animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    .btn-refresh {
+      background: var(--blue-dim); border: 1px solid rgba(56,189,248,0.25);
+      color: var(--blue); padding: 6px 14px; border-radius: 8px;
+      cursor: pointer; font-family: 'DM Mono', monospace; font-size: 11px;
+      transition: all 0.2s;
+    }
+    .btn-refresh:hover { background: rgba(56,189,248,0.2); }
+
+    /* ── MAIN ── */
+    .main { padding: 28px; max-width: 1400px; margin: 0 auto; }
+
+    /* ── CONFIG BOX ── */
+    .config-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--blue);
+      border-radius: 10px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    }
+    .config-label { color: var(--softer); font-size: 11px; white-space: nowrap; }
+    .config-input {
+      flex: 1; min-width: 240px;
+      background: rgba(0,0,0,0.3); border: 1px solid var(--border);
+      border-radius: 7px; padding: 8px 12px;
+      color: var(--text); font-size: 12px;
+      font-family: 'DM Mono', monospace; outline: none;
+      transition: border-color 0.2s;
+    }
+    .config-input:focus { border-color: var(--blue); }
+    .config-sheet {
+      width: 160px;
+      background: rgba(0,0,0,0.3); border: 1px solid var(--border);
+      border-radius: 7px; padding: 8px 12px;
+      color: var(--text); font-size: 12px;
+      font-family: 'DM Mono', monospace; outline: none;
+    }
+    .btn-load {
+      background: var(--blue); color: #0a0f1a;
+      border: none; border-radius: 8px; padding: 8px 18px;
+      font-family: 'Syne', sans-serif; font-weight: 700; font-size: 12px;
+      cursor: pointer; transition: opacity 0.2s; white-space: nowrap;
+    }
+    .btn-load:hover { opacity: 0.85; }
+
+    /* ── LAST UPDATED ── */
+    .last-updated { color: var(--muted); font-size: 11px; margin-bottom: 20px; }
+
+    /* ── STATS ── */
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 26px; }
+    @media(max-width:800px) { .stats { grid-template-columns: repeat(2,1fr); } }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px; padding: 20px;
+      border-top: 3px solid transparent;
+      position: relative; overflow: hidden;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.02), transparent);
+      pointer-events: none;
+    }
+    .stat-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+    .stat-icon  { font-size: 20px; margin-bottom: 10px; }
+    .stat-label { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 6px; }
+    .stat-value { font-family: 'Syne', sans-serif; font-size: 32px; font-weight: 800; line-height: 1; }
+    .stat-sub   { font-size: 11px; margin-top: 6px; }
+
+    /* ── TABS ── */
+    .tabs { display: flex; gap: 2px; background: rgba(255,255,255,0.03); padding: 4px; border-radius: 10px; width: fit-content; margin-bottom: 22px; }
+    .tab {
+      padding: 8px 22px; border-radius: 7px; border: none; cursor: pointer;
+      font-family: 'DM Mono', monospace; font-size: 12px;
+      background: transparent; color: var(--muted); transition: all 0.2s;
+    }
+    .tab.active { background: var(--blue); color: #060d1a; font-weight: 700; }
+    .tab:hover:not(.active) { color: var(--text); background: rgba(255,255,255,0.05); }
+
+    /* ── PANELS ── */
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* ── CARDS ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px; padding: 24px;
+    }
+    .card-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px; margin-bottom: 20px; color: var(--text-dim); }
+
+    /* ── GRID ── */
+    .grid-2 { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; }
+    @media(max-width:700px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    /* ── PIE LEGEND ── */
+    .pie-legend { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+    .pie-row { display: flex; justify-content: space-between; align-items: center; }
+    .pie-label-wrap { display: flex; align-items: center; gap: 9px; }
+    .pie-dot { width: 10px; height: 10px; border-radius: 3px; }
+    .pie-label { font-size: 12px; color: var(--softer); }
+    .pie-val   { font-size: 14px; font-weight: 700; font-family: 'Syne', sans-serif; }
+
+    /* ── TABLE ── */
+    .tbl-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 10px; }
+    .search-wrap { position: relative; }
+    .search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 13px; }
+    .search-input {
+      background: rgba(0,0,0,0.3); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 12px 8px 32px;
+      color: var(--text); font-size: 12px;
+      font-family: 'DM Mono', monospace; outline: none; width: 220px;
+      transition: border-color 0.2s;
+    }
+    .search-input:focus { border-color: var(--blue); }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      padding: 10px 12px; text-align: left;
+      color: var(--muted); font-size: 10px;
+      text-transform: uppercase; letter-spacing: 0.8px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td { padding: 12px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 12px; transition: background 0.1s; }
+    tr:hover td { background: rgba(255,255,255,0.03); }
+    .td-no   { color: var(--slate); width: 40px; }
+    .td-name { font-family: sans-serif; font-size: 13px; font-weight: 500; color: var(--text); }
+    .td-date { color: var(--softer); font-size: 11px; white-space: nowrap; }
+    .td-num  { text-align: right; font-family: 'DM Mono', monospace; }
+    .td-blue  { color: var(--blue); }
+    .td-amber { color: var(--amber); }
+    .td-green { color: var(--green); }
+    .badge {
+      padding: 3px 10px; border-radius: 20px;
+      font-size: 11px; font-family: 'DM Mono', monospace; white-space: nowrap;
+    }
+    .bg-hi   { background: rgba(52,211,153,0.12); color: var(--green); }
+    .bg-mid  { background: rgba(251,191,36,0.12);  color: var(--amber); }
+    .bg-low  { background: rgba(248,113,113,0.12); color: var(--red);   }
+    .bg-none { background: rgba(100,116,139,0.12); color: var(--muted); }
+
+    /* ── LOADING/ERROR OVERLAY ── */
+    .overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(6,13,26,0.85); z-index: 200;
+      align-items: center; justify-content: center; flex-direction: column; gap: 16px;
+    }
+    .overlay.show { display: flex; }
+    .spinner {
+      width: 40px; height: 40px; border: 3px solid var(--border);
+      border-top-color: var(--blue); border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .overlay-text { color: var(--softer); font-size: 13px; }
+
+    /* ── EMPTY STATE ── */
+    .empty {
+      text-align: center; padding: 60px 20px; color: var(--muted);
+    }
+    .empty-icon { font-size: 40px; margin-bottom: 12px; }
+    .empty-text { font-size: 13px; line-height: 1.7; }
+
+    footer { text-align: center; color: rgba(255,255,255,0.08); font-size: 10px; padding: 24px; margin-top: 16px; }
+  </style>
+</head>
+<body>
+
+<!-- LOADING OVERLAY -->
+<div class="overlay" id="overlay">
+  <div class="spinner"></div>
+  <div class="overlay-text" id="overlay-text">Mengambil data dari Google Sheets...</div>
+</div>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="topbar-logo">📊</div>
+  <div>
+    <div class="topbar-title">Dashboard Rekap Tes & Seleksi</div>
+    <div class="topbar-sub" id="topbar-sub">Menghubungkan ke Google Sheets...</div>
+  </div>
+  <div class="topbar-right">
+    <div class="status-pill">
+      <div class="status-dot loading" id="status-dot"></div>
+      <span id="status-text">Memuat...</span>
+    </div>
+    <button class="btn-refresh" onclick="loadData()">⟳ Refresh</button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- SOURCE INFO -->
+  <div class="config-box">
+    <span class="config-label">🔗 Sumber Data:</span>
+    <span style="color:var(--blue);font-size:12px;flex:1">Google Sheets &middot; Rekap Tes &amp; Seleksi</span>
+    <span style="color:var(--muted);font-size:11px">via Google Apps Script (live)</span>
+  </div>
+
+  <div class="last-updated" id="last-updated"></div>
+
+  <!-- STATS -->
+  <div class="stats" id="stats">
+    <div class="stat-card" style="border-top-color:var(--blue)">
+      <div class="stat-icon">👥</div>
+      <div class="stat-label">Total Terdaftar</div>
+      <div class="stat-value" style="color:var(--blue)">—</div>
+    </div>
+    <div class="stat-card" style="border-top-color:var(--amber)">
+      <div class="stat-icon">✅</div>
+      <div class="stat-label">Total Hadir</div>
+      <div class="stat-value" style="color:var(--amber)">—</div>
+    </div>
+    <div class="stat-card" style="border-top-color:var(--green)">
+      <div class="stat-icon">🏆</div>
+      <div class="stat-label">Total Lulus</div>
+      <div class="stat-value" style="color:var(--green)">—</div>
+    </div>
+    <div class="stat-card" style="border-top-color:var(--purple)">
+      <div class="stat-icon">📋</div>
+      <div class="stat-label">Sesi Ujian</div>
+      <div class="stat-value" style="color:var(--purple)">—</div>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('overview',this)">Overview</button>
+    <button class="tab" onclick="switchTab('tren',this)">Tren</button>
+    <button class="tab" onclick="switchTab('tabel',this)">Tabel</button>
+  </div>
+
+  <!-- OVERVIEW -->
+  <div class="panel active" id="panel-overview">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Perbandingan Peserta per Sesi</div>
+        <canvas id="barChart" height="270"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">Distribusi Total Peserta</div>
+        <canvas id="pieChart" height="190"></canvas>
+        <div class="pie-legend" id="pie-legend"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TREN -->
+  <div class="panel" id="panel-tren">
+    <div class="card">
+      <div class="card-title">Tren % Kelulusan per Sesi</div>
+      <canvas id="lineChart" height="200"></canvas>
+    </div>
+  </div>
+
+  <!-- TABEL -->
+  <div class="panel" id="panel-tabel">
+    <div class="card">
+      <div class="tbl-header">
+        <div class="card-title" style="margin:0">Data Lengkap</div>
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input class="search-input" id="search" placeholder="Cari nama tes..." oninput="renderTable()"/>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>Nama Tes</th>
+              <th>Tanggal</th>
+              <th style="text-align:right">Terdaftar</th>
+              <th style="text-align:right">Hadir</th>
+              <th style="text-align:right">Lulus</th>
+              <th style="text-align:right">% Lulus</th>
+            </tr>
+          </thead>
+          <tbody id="table-body">
+            <tr><td colspan="7"><div class="empty"><div class="empty-icon">⏳</div><div class="empty-text">Memuat data...</div></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer>Dashboard Rekap Tes · Terhubung ke Google Sheets · Data diperbarui otomatis saat refresh</footer>
+
+<script>
+// ─────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────
+let DATA = [];
+let barChart, pieChart, lineChart;
+
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxZihepB4JXFt4U1-JMwqbhIWrnGDjXHlV8LvZ1AnRvzUx-0JN8PSAUBditisw642Ju/exec';
+
+// ─────────────────────────────────────────
+// UTILS
+// ─────────────────────────────────────────
+const fmt   = n  => Number(n).toLocaleString('id-ID');
+const pct   = (a,b) => b > 0 ? Math.round(a / b * 100) : 0;
+const short = s  => s.length > 22 ? s.slice(0,20)+'…' : s;
+
+function setStatus(state, text) {
+  const dot  = document.getElementById('status-dot');
+  const span = document.getElementById('status-text');
+  dot.className  = 'status-dot ' + state;
+  span.textContent = text;
+}
+
+// ─────────────────────────────────────────
+// CSV PARSER (handle quoted fields)
+// ─────────────────────────────────────────
+function parseCSV(text) {
+  const rows = [];
+  const lines = text.split(/\r?\n/);
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    const cols = [];
+    let cur = '', inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (c === '"') { inQ = !inQ; }
+      else if (c === ',' && !inQ) { cols.push(cur.trim()); cur = ''; }
+      else { cur += c; }
+    }
+    cols.push(cur.trim());
+    rows.push(cols);
+  }
+  return rows;
+}
+
+// ─────────────────────────────────────────
+// FIND COLUMN INDEX
+// ─────────────────────────────────────────
+function findCol(header, keywords) {
+  return header.findIndex(h =>
+    keywords.some(k => h.toLowerCase().replace(/\s+/g,'').includes(k.toLowerCase().replace(/\s+/g,'')))
+  );
+}
+
+// ─────────────────────────────────────────
+// LOAD DATA FROM APPS SCRIPT
+// ─────────────────────────────────────────
+async function loadData() {
+  document.getElementById('overlay').classList.add('show');
+  document.getElementById('overlay-text').textContent = 'Mengambil data dari Google Sheets...';
+  setStatus('loading', 'Memuat...');
+
+  try {
+    const resp = await fetch(APPS_SCRIPT_URL);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status + ' — pastikan deployment Apps Script sudah aktif.');
+    const raw = await resp.json();
+
+    if (!Array.isArray(raw) || raw.length < 2) throw new Error('Data kosong atau format tidak dikenali.');
+
+    // Cari baris header
+    let headerIdx = 0;
+    for (let i = 0; i < Math.min(raw.length, 8); i++) {
+      const r = raw[i].join(' ').toLowerCase();
+      if (r.includes('tes') || r.includes('peserta') || r.includes('ujian') || r.includes('terdaftar')) {
+        headerIdx = i; break;
+      }
+    }
+
+    const header = raw[headerIdx].map(h => String(h).trim());
+
+    const iNo   = findCol(header, ['no','nomor']);
+    const iTes  = findCol(header, ['tes','ujian','nama tes','kegiatan']);
+    const iTgl  = findCol(header, ['tanggal','tgl','date','waktu']);
+    const iLok  = findCol(header, ['lokasi ujian','lokasi','tempat','ruang']);
+    const iTdr  = findCol(header, ['jumlah peserta terdaftar','terdaftar','total peserta','jumlah peserta']);
+    const iReal = findCol(header, ['realisasi jumlah peserta','realisasi jumlah','realisasi','hadir']);
+    const iLul  = findCol(header, ['peserta lulus','lulus','lolos','passed']);
+
+    if (iTes === -1) throw new Error('Kolom "Tes/Ujian" tidak ditemukan. Header: ' + header.join(', '));
+    if (iTdr === -1) throw new Error('Kolom "Terdaftar" tidak ditemukan. Header: ' + header.join(', '));
+
+    const newData = [];
+    for (let i = headerIdx + 1; i < raw.length; i++) {
+      const r   = raw[i];
+      const tes = String(r[iTes] || '').trim();
+      if (!tes) continue;
+
+      const toNum = v => parseFloat(String(v || '0').replace(/[^0-9.]/g,'')) || 0;
+
+      newData.push({
+        no:        iNo  >= 0 ? (r[iNo] || i - headerIdx) : i - headerIdx,
+        tes,
+        tanggal:   iTgl  >= 0 ? String(r[iTgl]  || '').trim() : '',
+        lokasi:    iLok  >= 0 ? String(r[iLok]  || '').trim() : '',
+        terdaftar: toNum(r[iTdr]),
+        realisasi: iReal >= 0 ? toNum(r[iReal]) : 0,
+        lulus:     iLul  >= 0 ? toNum(r[iLul])  : 0,
+      });
+    }
+
+    if (newData.length === 0) throw new Error('Tidak ada baris data yang valid.');
+
+    DATA = newData;
+    const now = new Date().toLocaleString('id-ID');
+    document.getElementById('last-updated').textContent = '⟳ Terakhir diperbarui: ' + now + '  ·  ' + DATA.length + ' sesi ditemukan';
+    document.getElementById('topbar-sub').textContent   = DATA.length + ' sesi ujian · Live dari Google Sheets';
+
+    setStatus('ok', 'Terhubung');
+    renderAll();
+
+  } catch (err) {
+    setStatus('error', 'Gagal');
+    document.getElementById('overlay-text').textContent = '❌ ' + err.message;
+    setTimeout(() => document.getElementById('overlay').classList.remove('show'), 4000);
+    console.error(err);
+    return;
+  }
+
+  document.getElementById('overlay').classList.remove('show');
+}
+
+// ─────────────────────────────────────────
+// RENDER STATS
+// ─────────────────────────────────────────
+function renderStats() {
+  const t  = DATA.reduce((a,b) => a + b.terdaftar, 0);
+  const r  = DATA.reduce((a,b) => a + b.realisasi, 0);
+  const l  = DATA.reduce((a,b) => a + b.lulus, 0);
+  const kh = pct(r, t);
+  const kl = pct(l, r);
+
+  const cards = [
+    { icon:'👥', label:'Total Terdaftar', val: fmt(t), sub:`${DATA.length} sesi ujian`,      color:'var(--blue)'   },
+    { icon:'✅', label:'Total Hadir',     val: fmt(r), sub:`${kh}% tingkat kehadiran`,        color:'var(--amber)'  },
+    { icon:'🏆', label:'Total Lulus',     val: fmt(l), sub:`${kl}% tingkat kelulusan`,        color:'var(--green)'  },
+    { icon:'📋', label:'Sesi Ujian',      val: DATA.length, sub:'total kegiatan',             color:'var(--purple)' },
+  ];
+
+  document.getElementById('stats').innerHTML = cards.map(c => `
+    <div class="stat-card" style="border-top-color:${c.color}">
+      <div class="stat-icon">${c.icon}</div>
+      <div class="stat-label">${c.label}</div>
+      <div class="stat-value" style="color:${c.color}">${c.val}</div>
+      <div class="stat-sub" style="color:${c.color}">${c.sub}</div>
+    </div>
+  `).join('');
+}
+
+// ─────────────────────────────────────────
+// CHART HELPERS
+// ─────────────────────────────────────────
+const gridColor = 'rgba(255,255,255,0.05)';
+const tickStyle = { color:'#64748b', font:{ family:'DM Mono', size:10 } };
+
+function buildBarChart() {
+  const ctx = document.getElementById('barChart').getContext('2d');
+  if (barChart) barChart.destroy();
+  barChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: DATA.map(d => short(d.tes)),
+      datasets: [
+        { label:'Terdaftar', data: DATA.map(d=>d.terdaftar), backgroundColor:'rgba(56,189,248,0.8)',  borderRadius:4, borderSkipped:false },
+        { label:'Hadir',     data: DATA.map(d=>d.realisasi), backgroundColor:'rgba(251,191,36,0.8)',  borderRadius:4, borderSkipped:false },
+        { label:'Lulus',     data: DATA.map(d=>d.lulus),     backgroundColor:'rgba(52,211,153,0.8)',  borderRadius:4, borderSkipped:false },
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:true,
+      plugins: { legend:{ labels:{ color:'#94a3b8', font:{size:11,family:'DM Mono'} } } },
+      scales: {
+        x: { ticks:{ ...tickStyle, maxRotation:35 }, grid:{ color:gridColor } },
+        y: { ticks:{ ...tickStyle },                 grid:{ color:gridColor } }
+      }
+    }
+  });
+}
+
+function buildPieChart() {
+  const ctx = document.getElementById('pieChart').getContext('2d');
+  if (pieChart) pieChart.destroy();
+  const t = DATA.reduce((a,b)=>a+b.terdaftar,0);
+  const r = DATA.reduce((a,b)=>a+b.realisasi,0);
+  const l = DATA.reduce((a,b)=>a+b.lulus,0);
+  const vals   = [l, r-l, t-r];
+  const labels = ['Lulus','Tidak Lulus','Tidak Hadir'];
+  const colors = ['#34d399','#f87171','#475569'];
+
+  pieChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: { labels, datasets: [{ data:vals, backgroundColor:colors, borderWidth:2, borderColor:'#0c1526', hoverOffset:8 }] },
+    options: {
+      cutout:'62%',
+      plugins: { legend:{ display:false } },
+      layout: { padding:4 }
+    }
+  });
+
+  document.getElementById('pie-legend').innerHTML = labels.map((lb,i) => `
+    <div class="pie-row">
+      <div class="pie-label-wrap">
+        <div class="pie-dot" style="background:${colors[i]}"></div>
+        <span class="pie-label">${lb}</span>
+      </div>
+      <span class="pie-val">${fmt(vals[i])}</span>
+    </div>
+  `).join('');
+}
+
+function buildLineChart() {
+  const ctx = document.getElementById('lineChart').getContext('2d');
+  if (lineChart) lineChart.destroy();
+  lineChart = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels: DATA.map(d=>short(d.tes)),
+      datasets:[{
+        label:'% Kelulusan',
+        data: DATA.map(d=>pct(d.lulus, d.realisasi)),
+        borderColor:'#34d399',
+        backgroundColor:'rgba(52,211,153,0.07)',
+        borderWidth:2.5, pointRadius:5,
+        pointBackgroundColor:'#34d399',
+        pointHoverRadius:7, fill:true, tension:0.35
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:true,
+      plugins:{ legend:{ labels:{ color:'#94a3b8', font:{size:11,family:'DM Mono'} } } },
+      scales:{
+        x:{ ticks:{...tickStyle,maxRotation:35}, grid:{color:gridColor} },
+        y:{ min:0, max:100, ticks:{...tickStyle, callback:v=>v+'%'}, grid:{color:gridColor} }
+      }
+    }
+  });
+}
+
+// ─────────────────────────────────────────
+// TABLE
+// ─────────────────────────────────────────
+function renderTable() {
+  const q    = (document.getElementById('search').value || '').toLowerCase();
+  const rows = DATA.filter(d => d.tes.toLowerCase().includes(q));
+
+  if (rows.length === 0) {
+    document.getElementById('table-body').innerHTML = `
+      <tr><td colspan="7">
+        <div class="empty"><div class="empty-icon">🔍</div><div class="empty-text">Tidak ada data yang cocok.</div></div>
+      </td></tr>`;
+    return;
+  }
+
+  document.getElementById('table-body').innerHTML = rows.map(row => {
+    const p = pct(row.lulus, row.realisasi);
+    const bc = !row.lulus ? 'bg-none' : p >= 80 ? 'bg-hi' : p >= 60 ? 'bg-mid' : 'bg-low';
+    return `
+      <tr>
+        <td class="td-no td-num">${row.no}</td>
+        <td class="td-name">${row.tes}</td>
+        <td class="td-date">${row.tanggal}</td>
+        <td class="td-num td-blue">${fmt(row.terdaftar)}</td>
+        <td class="td-num td-amber">${fmt(row.realisasi)}</td>
+        <td class="td-num td-green">${row.lulus ? fmt(row.lulus) : '—'}</td>
+        <td style="text-align:right"><span class="badge ${bc}">${row.lulus ? p+'%' : '—'}</span></td>
+      </tr>`;
+  }).join('');
+}
+
+// ─────────────────────────────────────────
+// TABS
+// ─────────────────────────────────────────
+function switchTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ─────────────────────────────────────────
+// RENDER ALL
+// ─────────────────────────────────────────
+function renderAll() {
+  renderStats();
+  buildBarChart();
+  buildPieChart();
+  buildLineChart();
+  renderTable();
+}
+
+// ─────────────────────────────────────────
+// AUTO LOAD ON START
+// ─────────────────────────────────────────
+window.addEventListener('load', () => {
+  loadData();
+});
+</script>
+</body>
+</html>
